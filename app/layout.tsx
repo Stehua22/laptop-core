@@ -9,6 +9,7 @@ import ThemeInit from '@/components/ThemeInit';
 import RouteProgress from '@/components/RouteProgress';
 import BackToTop from '@/components/BackToTop';
 import OfflineSupport from '@/components/OfflineSupport';
+import BetaNotice from '@/components/BetaNotice';
 
 export const metadata: Metadata = {
   title: "LaptopCore",
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <OfflineSupport />
         <Analytics />
         <AIAssistant />
+        <BetaNotice />
       </body>
     </html>
   );
