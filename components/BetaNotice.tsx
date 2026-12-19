@@ -7,11 +7,11 @@ const STORAGE_KEY = 'lc-beta-notice-ack';
 /**
  * Full-screen warning shown before the site. It covers every page until the
  * visitor clicks "I understand". It comes back in a new browser session.
- * To show it on every single page load instead, change sessionStorage to nothing
- * (delete the two sessionStorage lines).
+ * Animation: the screen fades in, the card rises in, and both fade out on continue.
  */
 export default function BetaNotice() {
   const [open, setOpen] = useState(true); // true on first render, so the site is never visible before the warning
+  const [closing, setClosing] = useState(false);
 
   useEffect(() => {
     try {
@@ -36,7 +36,8 @@ export default function BetaNotice() {
     } catch {
       // ignore
     }
-    setOpen(false);
+    setClosing(true);
+    window.setTimeout(() => setOpen(false), 260);
   }
 
   if (!open) return null;
@@ -47,6 +48,7 @@ export default function BetaNotice() {
       aria-modal="true"
       aria-labelledby="lc-beta-title"
       aria-describedby="lc-beta-desc"
+      className={closing ? 'lc-beta-overlay lc-beta-out' : 'lc-beta-overlay'}
       style={{
         position: 'fixed',
         inset: 0,
@@ -58,7 +60,31 @@ export default function BetaNotice() {
         padding: 20,
       }}
     >
+      <style>{`
+        @keyframes lc-beta-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes lc-beta-fade-out { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes lc-beta-rise {
+          from { opacity: 0; transform: translateY(18px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes lc-beta-sink {
+          from { opacity: 1; transform: translateY(0) scale(1); }
+          to { opacity: 0; transform: translateY(10px) scale(0.98); }
+        }
+        .lc-beta-overlay { animation: lc-beta-fade-in 0.3s ease both; }
+        .lc-beta-overlay.lc-beta-out { animation: lc-beta-fade-out 0.26s ease both; }
+        .lc-beta-card { animation: lc-beta-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both; }
+        .lc-beta-overlay.lc-beta-out .lc-beta-card { animation: lc-beta-sink 0.26s ease both; }
+        .lc-beta-btn { transition: opacity 0.15s, transform 0.15s; }
+        .lc-beta-btn:hover { opacity: 0.9; }
+        .lc-beta-btn:active { transform: scale(0.98); }
+        @media (prefers-reduced-motion: reduce) {
+          .lc-beta-overlay, .lc-beta-card, .lc-beta-overlay.lc-beta-out, .lc-beta-overlay.lc-beta-out .lc-beta-card { animation: none !important; }
+        }
+      `}</style>
+
       <div
+        className="lc-beta-card"
         style={{
           width: '100%',
           maxWidth: 460,
@@ -99,6 +125,7 @@ export default function BetaNotice() {
         </p>
 
         <button
+          className="lc-beta-btn"
           onClick={accept}
           autoFocus
           style={{
