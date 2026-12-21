@@ -10,6 +10,35 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { fetchLaptops, fetchLaptopDesign, saveLaptopDesign, type Laptop } from "@/lib/supabase";
 import styles from "./Laptop3dviewer.module.css";
 
+export type ViewerApi = {
+  selectLaptop: (l: Laptop) => void;
+  setColor: (hex: string) => void;
+  setFinish: (index: number) => void;
+  setBacklight: (index: number) => void;
+  setBackground: (index: number) => void;
+  setAngle: (deg: number) => void;
+  setDisplayOn: (on: boolean) => void;
+  setAutoRotate: (on: boolean) => void;
+  setLogoGlow: (on: boolean) => void;
+  goToView: (key: string) => void;
+  toggleScreenFocus: () => void;
+};
+
+export type ViewerState = {
+  baseColor: string;
+  finishIndex: number;
+  backlightIndex: number;
+  bgIndex: number;
+  openAngle: number;
+  displayOn: boolean;
+  autoRotate: boolean;
+  logoGlow: boolean;
+  screenFocused: boolean;
+  brandName: string;
+  modelName: string;
+  officialColors: { name: string; hex: string }[] | null;
+};
+
 // ---- Config ----
 const BASE_COLORS = [
   { name: "Space Grey",      hex: "#4b4f56" },
@@ -2507,7 +2536,22 @@ function disposeGroup(group: THREE.Group) {
   });
 }
 
-export default function Laptop3DViewer({ isAdmin = false, studioMode = false }: { isAdmin?: boolean; studioMode?: boolean }) {
+export default function Laptop3DViewer({
+  isAdmin = false,
+  studioMode = false,
+  hidePanel = false,
+  apiRef,
+  onChange,
+}: {
+  isAdmin?: boolean;
+  studioMode?: boolean;
+  hidePanel?: boolean;
+  apiRef?: React.MutableRefObject<ViewerApi | null>;
+  onChange?: (s: ViewerState) => void;
+}) {
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const injectedLaptopRef = useRef<Laptop | null>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const meshesRef = useRef<LaptopMeshRefs | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -2786,6 +2830,10 @@ export default function Laptop3DViewer({ isAdmin = false, studioMode = false }: 
 
   // ---- Load real laptop data ----
   useEffect(() => {
+    if (hidePanel) {
+      setLoadingLaptops(false);
+      return;
+    }
     fetchLaptops()
       .then((data) => setLaptops(data))
       .catch(() => setLaptops([]))
@@ -2802,7 +2850,9 @@ export default function Laptop3DViewer({ isAdmin = false, studioMode = false }: 
       setCustomDisplayUrl("");
       return;
     }
-    const laptop = laptops.find((l) => l.id === id);
+    const laptop =
+      laptops.find((l) => l.id === id) ??
+      (injectedLaptopRef.current && injectedLaptopRef.current.id === id ? injectedLaptopRef.current : undefined);
     if (!laptop) return;
     // Use the real official color when this exact model is recognized;
     // otherwise fall back to the old per-brand guess.
@@ -3582,6 +3632,33 @@ export default function Laptop3DViewer({ isAdmin = false, studioMode = false }: 
     }
   };
 
+  // ---- External control (used by the configurator page) ----
+  if (apiRef) {
+    apiRef.current = {
+      selectLaptop: (l: Laptop) => {
+        injectedLaptopRef.current = l;
+        handleSelectLaptop(l.id);
+      },
+      setColor: setBaseColor,
+      setFinish: setFinishIndex,
+      setBacklight: setBacklightIndex,
+      setBackground: setBgIndex,
+      setAngle: setOpenAngle,
+      setDisplayOn,
+      setAutoRotate,
+      setLogoGlow,
+      goToView: (k: string) => goToView(k as keyof typeof VIEWS),
+      toggleScreenFocus,
+    };
+  }
+  useEffect(() => {
+    onChangeRef.current?.({
+      baseColor, finishIndex, backlightIndex, bgIndex, openAngle, displayOn, autoRotate, logoGlow, screenFocused,
+      brandName, modelName, officialColors: officialColorsForLaptop(brandName, modelName),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseColor, finishIndex, backlightIndex, bgIndex, openAngle, displayOn, autoRotate, logoGlow, screenFocused, brandName, modelName]);
+
   return (
     <div className={studioMode ? styles.studioWrapper : styles.wrapper}>
       <div className={styles.canvasArea}>
@@ -3614,7 +3691,7 @@ export default function Laptop3DViewer({ isAdmin = false, studioMode = false }: 
         )}
       </div>
 
-      <aside className={styles.filterPanel} aria-label="3D model filters">
+      <aside className={styles.filterPanel} aria-label="3D model filters" style={hidePanel ? { display: "none" } : undefined}>
         <div className={styles.filterGroup}>
           <span className={styles.filterLabel}>Laptop</span>
           <select
